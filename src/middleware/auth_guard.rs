@@ -10,6 +10,30 @@ use crate::common::jwt::{jwt_secret, Claims};
 #[derive(Debug)]
 pub struct AuthUser {
     pub sub: String,
+    pub role: String,
+}
+
+#[derive(Debug)]
+pub struct AdminUser {
+    pub sub: String,
+}
+
+impl FromRequest for AdminUser {
+    type Error = AppError;
+    type Future = Ready<Result<Self, AppError>>;
+
+    fn from_request(req: &HttpRequest, _payload: &mut Payload) -> Self::Future {
+        ready(match AuthUser::extract(req) {
+            Ok(user) => {
+                if user.role.eq_ignore_ascii_case("admin") {
+                    Ok(AdminUser { sub: user.sub })
+                } else {
+                    Err(AppError::Forbidden)
+                }
+            }
+            Err(error) => Err(error),
+        })
+    }
 }
 
 impl AuthUser {
@@ -37,6 +61,7 @@ impl AuthUser {
 
         Ok(AuthUser {
             sub: data.claims.sub,
+            role: data.claims.role,
         })
     }
 }

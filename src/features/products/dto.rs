@@ -42,7 +42,19 @@ pub struct ProductDto {
 /// Response DTO for listing products
 #[derive(Debug, Serialize)]
 pub struct ProductListResponse {
-    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub items: Vec<ProductDto>,
     pub count: i64,
+    pub page: u32,
+    pub limit: usize,
+    pub total_pages: u32,
+}
+
+#[derive(Debug, Deserialize, Serialize, Default)]
+pub struct ProductFilters {
+    #[serde(default)]
+    pub search: Option<String>,
+    #[serde(default)]
+    pub status: Option<String>,
+    #[serde(default)]
+    pub sort: Option<String>,
 }

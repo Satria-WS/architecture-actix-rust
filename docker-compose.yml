@@ -1,0 +1,17 @@
+services:
+  api:
+    build: .
+    ports:
+      - "${API_PORT:-8080}:8080"
+    environment:
+      API_PORT: 8080
+      DATABASE_URL: ${DATABASE_URL:-sqlite:///app/data/app.db?mode=rwc}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+      MAX_JSON_BYTES: ${MAX_JSON_BYTES:-1048576}
+    volumes:
+      - api-data:/app/data
+    restart: unless-stopped
+
+volumes:
+  api-data:

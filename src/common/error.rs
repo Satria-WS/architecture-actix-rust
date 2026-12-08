@@ -32,6 +32,15 @@ pub enum AppError {
     #[error("Bad request: {0}")]
     BadRequest(String),
 
+    #[error("Resource conflict: {0}")]
+    Conflict(String),
+
+    #[error("Insufficient permissions")]
+    Forbidden,
+
+    #[error("Too many requests")]
+    TooManyRequests,
+
     #[error("Invalid UUID: {0}")]
     InvalidUuid(#[from] uuid::Error),
 }
@@ -42,6 +51,9 @@ impl actix_web::ResponseError for AppError {
             AppError::DatabaseError(_) | AppError::InternalError => {
                 StatusCode::INTERNAL_SERVER_ERROR
             }
+            AppError::Conflict(_) => StatusCode::CONFLICT,
+            AppError::Forbidden => StatusCode::FORBIDDEN,
+            AppError::TooManyRequests => StatusCode::TOO_MANY_REQUESTS,
             AppError::JsonError(_)
             | AppError::ValidationError(_)
             | AppError::BadRequest(_)

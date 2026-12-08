@@ -1,137 +1,129 @@
-/// Phase 4 Step 4.1: Products feature integration tests (in-memory SQLite)
-/// Direct SQL queries replicating repository logic for CI testing
+use architecture_actix_rust::config::db;
+use architecture_actix_rust::features::products::repository;
+use chrono::Utc;
+use uuid::Uuid;
 
-#[cfg(test)]
-mod products_tests {
-    use chrono::Utc;
-    use sqlx::sqlite::SqlitePoolOptions;
-    use sqlx::Row;
+async fn setup_pool() -> sqlx::SqlitePool {
+    let pool = db::init_db("sqlite::memory:")
+        .await
+        .expect("create in-memory pool");
+    db::run_migrations(&pool).await.expect("apply migrations");
+    pool
+}
 
-    #[sqlx_macros::test]
-    async fn test_products_create() {
-        // Connect to in-memory SQLite with foreign keys enabled
-        let pool = SqlitePoolOptions::new()
-            .max_connections(1)
-            .connect("sqlite::memory:")
+async fn insert_user(pool: &sqlx::SqlitePool, user_id: Uuid) {
+    let now = Utc::now();
+    sqlx::query(
+        "INSERT INTO users (id, name, email, password_hash, role, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, 'user', $5, $6)",
+    )
+    .bind(user_id)
+    .bind("Test User")
+    .bind(format!("{}@example.com", user_id))
+    .bind("$argon2id$test")
+    .bind(now)
+    .bind(now)
+    .execute(pool)
+    .await
+    .expect("insert test user");
+}
+
+#[tokio::test]
+async fn product_repository_create_get_update_delete_lifecycle() {
+    let pool = setup_pool().await;
+    let owner_id = Uuid::new_v4();
+    insert_user(&pool, owner_id).await;
+
+    let product_id = Uuid::new_v4();
+    let created =
+        repository::create_product(&pool, &product_id, &owner_id, "Widget", 99.99, Some("Test"))
             .await
-            .expect("Connect");
+            .expect("create product");
 
-        // Enable foreign keys (required for ON DELETE CASCADE)
-        sqlx::query("PRAGMA foreign_keys = ON")
-            .execute(&pool)
-            .await
-            .expect("Enable FKs");
+    assert_eq!(created.id, product_id);
+    assert_eq!(created.user_id, owner_id);
+    assert_eq!(created.name, "Widget");
 
-        // Create products table manually (mimic migrations/sqlite/0001_create_tables.sql)
-        let create_table = r#"CREATE TABLE IF NOT EXISTS products (
-             id TEXT PRIMARY KEY,
-             user_id TEXT NOT NULL,
-             name TEXT NOT NULL,
-             description TEXT,
-             price REAL NOT NULL CHECK(price >= 0),
-             status TEXT DEFAULT 'active',
-             created_at TEXT NOT NULL,
-             updated_at TEXT NOT NULL
-            )"#;
+    let fetched = repository::get_product(&pool, &product_id, &owner_id)
+        .await
+        .expect("get product")
+        .expect("product should exist");
+    assert_eq!(fetched.id, product_id);
 
-        sqlx::query(create_table)
-            .execute(&pool)
-            .await
-            .expect("Create table");
+    let updated = repository::update_product(
+        &pool,
+        &product_id,
+        &owner_id,
+        Some("Updated Widget"),
+        Some(149.99),
+        Some("Updated"),
+    )
+    .await
+    .expect("update product")
+    .expect("updated product should exist");
+    assert_eq!(updated.name, "Updated Widget");
+    assert_eq!(updated.price, 149.99);
 
-        // Insert product using parameterized query (dialect-neutral $1, $2 placeholders)
-        let query = "INSERT INTO products (id, user_id, name, description, price, status, created_at, updated_at) 
- VALUES ($1, $2, $3, $4, $5, $6, $7, $8)";
+    let deleted = repository::delete_product(&pool, &product_id, &owner_id)
+        .await
+        .expect("delete product");
+    assert!(deleted);
 
-        let id = "uuid-123456";
-        let now = Utc::now();
-        let created_at = now;
-        let updated_at = now;
+    let remaining = repository::get_product(&pool, &product_id, &owner_id)
+        .await
+        .expect("check deleted product");
+    assert!(remaining.is_none());
+}
 
-        // Execute insert - fetch_one should return Option<Row> but in-memory SQLite has issues, use execute() instead
-        let _inserted = sqlx::query(query)
-            .bind(id)
-            .bind("user-id")
-            .bind("Widget")
-            .bind("Test")
-            .bind(99.99)
-            .bind("active".to_string())
-            .bind(created_at)
-            .bind(updated_at)
-            .execute(&pool)
-            .await
-            .expect("Insert product");
+#[tokio::test]
+async fn product_repository_rejects_cross_owner_operations() {
+    let pool = setup_pool().await;
+    let owner_id = Uuid::new_v4();
+    let other_id = Uuid::new_v4();
+    insert_user(&pool, owner_id).await;
+    insert_user(&pool, other_id).await;
 
-        // Verify insert worked by selecting the row back
-        let _existing = sqlx::query("SELECT id, name FROM products WHERE id = $1")
-            .bind(id)
-            .fetch_one(&pool)
-            .await
-            .expect("Product not found after insert");
+    let product_id = Uuid::new_v4();
+    repository::create_product(
+        &pool,
+        &product_id,
+        &owner_id,
+        "Private Widget",
+        25.0,
+        Some("Owner only"),
+    )
+    .await
+    .expect("create product");
 
-        // Verify product exists and has correct name
-        let existing = sqlx::query("SELECT * FROM products WHERE id = $1")
-            .bind(id)
-            .fetch_one(&pool)
-            .await;
+    let owner_products = repository::list_products(&pool, &owner_id, None, None, "newest", 10, 0)
+        .await
+        .expect("list owner products");
+    assert_eq!(owner_products.len(), 1);
 
-        // Verify product exists and has correct name - expect is needed because Result<T,E> doesn't have get() method
-        existing.expect("Insert failed").get::<&str, _>("name");
-    }
+    let other_products = repository::list_products(&pool, &other_id, None, None, "newest", 10, 0)
+        .await
+        .expect("list other user's products");
+    assert!(other_products.is_empty());
 
-    #[sqlx_macros::test]
-    async fn test_products_delete() {
-        // Connect to in-memory SQLite
-        let pool = SqlitePoolOptions::new()
-            .max_connections(1)
-            .connect("sqlite::memory:")
-            .await
-            .expect("Connect");
+    let fetched = repository::get_product(&pool, &product_id, &other_id)
+        .await
+        .expect("get product for other user");
+    assert!(fetched.is_none());
 
-        sqlx::query("PRAGMA foreign_keys = ON")
-            .execute(&pool)
-            .await
-            .expect("Enable FKs");
+    let updated = repository::update_product(
+        &pool,
+        &product_id,
+        &other_id,
+        Some("Stolen"),
+        Some(1.0),
+        Some("Not allowed"),
+    )
+    .await
+    .expect("cross-owner update");
+    assert!(updated.is_none());
 
-        // Create products table manually
-        let create_table = r#"CREATE TABLE IF NOT EXISTS products (
-             id TEXT PRIMARY KEY,
-             user_id TEXT NOT NULL,
-             name TEXT NOT NULL
-            )"#;
-
-        sqlx::query(create_table)
-            .execute(&pool)
-            .await
-            .expect("Create table");
-
-        // Insert a product to delete - execute() without fetch returns count, need fetch for Row type
-        let id = "uuid-789";
-        sqlx::query("INSERT INTO products (id, user_id, name) VALUES ($1, $2, $3)")
-            .bind(id)
-            .bind("user-id")
-            .bind("Item")
-            .execute(&pool)
-            .await
-            .expect("Insert product");
-
-        // Fetch the inserted row to verify it exists before delete
-        let _row = sqlx::query("SELECT * FROM products WHERE id = $1")
-            .bind(id)
-            .fetch_one(&pool);
-
-        // Delete product - execute() doesn't return row, so we can't use fetch_one() on DELETE
-        let _ = sqlx::query("DELETE FROM products WHERE id = $1")
-            .bind(id)
-            .execute(&pool)
-            .await;
-
-        // Verify product was deleted by trying to select it - should return no rows now
-        let remaining = sqlx::query("SELECT id FROM products WHERE id = $1")
-            .bind(id)
-            .fetch_optional(&pool)
-            .await;
-
-        assert!(remaining.unwrap().is_none());
-    }
+    let deleted = repository::delete_product(&pool, &product_id, &other_id)
+        .await
+        .expect("cross-owner delete");
+    assert!(!deleted);
 }

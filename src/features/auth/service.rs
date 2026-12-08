@@ -30,12 +30,13 @@ pub fn verify_password(password: &str, stored_hash: &str) -> Result<(), AppError
         .map_err(|_| AppError::BadRequest("Invalid credentials".to_string()))
 }
 
-pub fn generate_token(user_id: &Uuid) -> Result<String, AppError> {
+pub fn generate_token(user_id: &Uuid, role: &str) -> Result<String, AppError> {
     let now = Utc::now().timestamp();
     let claims = Claims {
         sub: user_id.to_string(),
         iat: now as usize,
         exp: (now + TOKEN_TTL_SECS) as usize,
+        role: role.to_string(),
     };
     let secret = jwt_secret().map_err(|_| AppError::InternalError)?;
 
@@ -69,6 +70,14 @@ impl AuthService {
         let user_id = Uuid::new_v4();
         let now = Utc::now();
         let password_hash = hash_password(&req.password)?;
+        if repository::find_by_email(&self.pool, &email)
+            .await?
+            .is_some()
+        {
+            return Err(AppError::Conflict(
+                "Email is already registered".to_string(),
+            ));
+        }
 
         let new_user = NewUser {
             id: user_id,
@@ -80,7 +89,7 @@ impl AuthService {
         };
 
         let entity = repository::create_user(&self.pool, &new_user).await?;
-        let token = generate_token(&entity.id)?;
+        let token = generate_token(&entity.id, &entity.role)?;
 
         Ok(AuthResponse {
             token,
@@ -102,7 +111,7 @@ impl AuthService {
 
         verify_password(req.password.trim(), &entity.password_hash)?;
 
-        let token = generate_token(&entity.id)?;
+        let token = generate_token(&entity.id, &entity.role)?;
 
         Ok(AuthResponse {
             token,
@@ -141,7 +150,7 @@ mod tests {
             "unit-test-secret-that-is-at-least-32-characters",
         );
         let id = Uuid::parse_str("550e8400-e29b-41d4-a716-446655440000").expect("valid uuid");
-        let token = generate_token(&id).expect("token");
+        let token = generate_token(&id, "user").expect("token");
         assert!(token.starts_with("eyJ"));
     }
 }

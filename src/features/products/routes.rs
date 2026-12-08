@@ -9,4 +9,8 @@ pub fn configure(cfg: &mut web::ServiceConfig) {
             .route("/{id}", web::put().to(super::handler::update))
             .route("/{id}", web::delete().to(super::handler::delete)),
     );
+    cfg.service(
+        web::scope("/api/v1/admin/products")
+            .route("/{id}", web::delete().to(super::handler::admin_delete)),
+    );
 }

@@ -5,12 +5,14 @@ use crate::common::error::AppError;
 use crate::common::ApiSuccessResponse;
 use crate::config::db::DbPool;
 use crate::middleware::auth_guard::AuthUser;
+use crate::middleware::rate_limit::RateLimitGuard;
 
 use super::dto::{LoginRequest, RegisterRequest};
 use super::service::AuthService;
 
 pub async fn register(
     pool: web::Data<DbPool>,
+    _rate_limit: RateLimitGuard,
     payload: web::Json<RegisterRequest>,
 ) -> Result<HttpResponse, AppError> {
     payload
@@ -29,6 +31,7 @@ pub async fn register(
 
 pub async fn login(
     pool: web::Data<DbPool>,
+    _rate_limit: RateLimitGuard,
     payload: web::Json<LoginRequest>,
 ) -> Result<HttpResponse, AppError> {
     payload

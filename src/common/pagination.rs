@@ -29,6 +29,9 @@ where
 {
     let val = u32::deserialize(deserializer)?;
 
+    if val == 0 {
+        return Err(serde::de::Error::custom("limit must be at least 1"));
+    }
     if val > 100 {
         return Err(serde::de::Error::custom("limit cannot exceed 100"));
     }
