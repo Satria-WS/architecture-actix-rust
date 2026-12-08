@@ -41,6 +41,7 @@ pub struct NewUser {
 }
 
 pub async fn create_user(pool: &DbPool, user: &NewUser) -> Result<UserEntity, sqlx::Error> {
+    tracing::info!("Creating user with id={:?}, email={}", user.id, user.email);
     sqlx::query_as::<_, UserEntity>(INSERT_USER_SQL)
         .bind(user.id)
         .bind(user.name.as_str())

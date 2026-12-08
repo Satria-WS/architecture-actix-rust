@@ -33,8 +33,11 @@ pub async fn create_product(
     price: f64,
     description: Option<&str>,
 ) -> sqlx::Result<Product> {
+    // RETURNING is required so fetch_one has a row to decode (INSERT alone
+    // returns zero rows, which would make fetch_one fail with RowNotFound).
     let query = "INSERT INTO products (id, user_id, name, description, price, status, created_at, updated_at) 
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)";
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+                 RETURNING id, user_id, name, description, price, status, created_at, updated_at";
     
     let now = chrono::Utc::now();
     
@@ -42,7 +45,7 @@ pub async fn create_product(
         .bind(id)
         .bind(user_id)
         .bind(name)
-        .bind(description.unwrap_or(""))
+        .bind(description)
         .bind(price)
         .bind("active".to_string())
         .bind(now)
@@ -84,9 +87,11 @@ pub async fn update_product(
 pub async fn delete_product(pool: &DbPool, id: &str) -> sqlx::Result<bool> {
     let query = "DELETE FROM products WHERE id = $1";
     
-    let result: i64 = sqlx::query_scalar(query).bind(id).fetch_one(pool).await?;
+    // A DELETE returns no result rows, so use execute() (rows-affected count)
+    // rather than fetch_one, which would fail with RowNotFound.
+    let result = sqlx::query(query).bind(id).execute(pool).await?;
     
-    Ok(result > 0)
+    Ok(result.rows_affected() > 0)
 }
 
 /// Count total products (for pagination metadata)

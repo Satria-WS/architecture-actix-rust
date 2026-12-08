@@ -1,9 +1,7 @@
 use crate::common::error::AppError;
-use chrono::Utc;
 use uuid::Uuid;
 
 use crate::config::db::DbPool;
-use crate::middleware::auth_guard::AuthUser;
 use crate::features::products::dto::{CreateProductRequest, ProductDto};
 use crate::features::products::repository as product_repo;
 

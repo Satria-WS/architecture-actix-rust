@@ -23,6 +23,10 @@ pub async fn register(
         .map_err(|_| AppError::InvalidJwtToken)?;
     let response = service.create_product(payload.into_inner(), &user_id).await?;
 
+    // Debug logging for CREATE endpoint - simple print without tracing config
+    println!("DEBUG CREATE SUCCESS: id={}, user_id={}, name={}", 
+             response.id, response.user_id, response.name);
+
     Ok(HttpResponse::Created().json(ApiSuccessResponse {
         success: true,
         message: "Product created successfully".to_string(),
