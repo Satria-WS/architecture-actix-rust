@@ -1,0 +1,36 @@
+use serde::{Deserialize, Serialize};
+use validator::Validate;
+
+/// Request DTO for creating a new product
+#[derive(Debug, Serialize, Deserialize, Validate)]
+pub struct CreateProductRequest {
+    pub uuid: Option<String>, // Optional UUID or let service generate one
+    #[validate(length(min = 1, max = 255, message = "Name must be between 1 and 255 characters"))]
+    pub name: String,
+    #[validate(range(max = 9999.99, message = "Price cannot exceed $9999.99"))]
+    pub price: f64,
+    #[validate(length(min = 1, max = 2000, message = "Description must be between 1 and 2000 characters"))]
+    pub description: String,
+}
+
+/// Response DTO for product creation/update
+#[derive(Debug, Serialize)]
+pub struct ProductDto {
+    pub id: String,
+    pub user_id: String,
+    pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    pub price: f64,
+    pub status: String,
+    pub created_at: chrono::DateTime<chrono::Utc>,
+    pub updated_at: chrono::DateTime<chrono::Utc>,
+}
+
+/// Response DTO for listing products
+#[derive(Debug, Serialize)]
+pub struct ProductListResponse {
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub items: Vec<ProductDto>,
+    pub count: i64,
+}
