@@ -1,1 +1,24 @@
-/target
+# ============================================================================
+# .gitignore - Files to ignore in architecture-actix-rust repository
+# ============================================================================
+
+# Data files (SQLite database)
+data/*.db*
+
+# IDE and editor files
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Build artifacts
+target/
+
+# Environment files (don't commit secrets!)
+.env
+.env.local
+
+# OS generated files
+.DS_Store
+Thumbs.db
