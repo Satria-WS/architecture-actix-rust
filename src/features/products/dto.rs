@@ -5,11 +5,23 @@ use validator::Validate;
 #[derive(Debug, Serialize, Deserialize, Validate)]
 pub struct CreateProductRequest {
     pub uuid: Option<String>, // Optional UUID or let service generate one
-    #[validate(length(min = 1, max = 255, message = "Name must be between 1 and 255 characters"))]
+    #[validate(length(
+        min = 1,
+        max = 255,
+        message = "Name must be between 1 and 255 characters"
+    ))]
     pub name: String,
-    #[validate(range(max = 9999.99, message = "Price cannot exceed $9999.99"))]
+    #[validate(range(
+        min = 0.0,
+        max = 9999.99,
+        message = "Price must be between 0 and $9999.99"
+    ))]
     pub price: f64,
-    #[validate(length(min = 1, max = 2000, message = "Description must be between 1 and 2000 characters"))]
+    #[validate(length(
+        min = 1,
+        max = 2000,
+        message = "Description must be between 1 and 2000 characters"
+    ))]
     pub description: String,
 }
 

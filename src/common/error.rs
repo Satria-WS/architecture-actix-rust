@@ -39,12 +39,16 @@ pub enum AppError {
 impl actix_web::ResponseError for AppError {
     fn status_code(&self) -> StatusCode {
         match self {
-            AppError::DatabaseError(_) | AppError::InternalError => StatusCode::INTERNAL_SERVER_ERROR,
+            AppError::DatabaseError(_) | AppError::InternalError => {
+                StatusCode::INTERNAL_SERVER_ERROR
+            }
             AppError::JsonError(_)
             | AppError::ValidationError(_)
             | AppError::BadRequest(_)
             | AppError::InvalidUuid(_) => StatusCode::BAD_REQUEST,
-            AppError::AuthenticationRequired | AppError::InvalidJwtToken => StatusCode::UNAUTHORIZED,
+            AppError::AuthenticationRequired | AppError::InvalidJwtToken => {
+                StatusCode::UNAUTHORIZED
+            }
             AppError::NotFound => StatusCode::NOT_FOUND,
             AppError::PayloadTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
         }

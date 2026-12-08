@@ -45,10 +45,7 @@ pub async fn login(
     }))
 }
 
-pub async fn get_me(
-    pool: web::Data<DbPool>,
-    user: AuthUser,
-) -> Result<HttpResponse, AppError> {
+pub async fn get_me(pool: web::Data<DbPool>, user: AuthUser) -> Result<HttpResponse, AppError> {
     let service = AuthService::new(pool.get_ref().clone());
     let dto = service.validate_user(&user).await?;
 

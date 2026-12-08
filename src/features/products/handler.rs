@@ -1,13 +1,13 @@
 use crate::common::api_response::ApiSuccessResponse;
 use actix_web::{web, HttpResponse};
-use validator::Validate;
 use uuid::Uuid;
+use validator::Validate;
 
+use super::dto::CreateProductRequest;
+use super::service::ProductService;
 use crate::common::error::AppError;
 use crate::config::db::DbPool;
 use crate::middleware::auth_guard::AuthUser;
-use super::dto::CreateProductRequest;
-use super::service::ProductService;
 
 /// POST /api/v1/products - Register a new product (authenticated required)
 pub async fn register(
@@ -15,17 +15,15 @@ pub async fn register(
     payload: web::Json<CreateProductRequest>,
     user: AuthUser, // Auth guard provides sub field (UUID as String)
 ) -> Result<HttpResponse, AppError> {
-    payload.validate()
+    payload
+        .validate()
         .map_err(|e| AppError::ValidationError(e.to_string()))?;
 
     let service = ProductService::new(pool.get_ref().clone());
-    let user_id = Uuid::parse_str(&user.sub)
-        .map_err(|_| AppError::InvalidJwtToken)?;
-    let response = service.create_product(payload.into_inner(), &user_id).await?;
-
-    // Debug logging for CREATE endpoint - simple print without tracing config
-    println!("DEBUG CREATE SUCCESS: id={}, user_id={}, name={}", 
-             response.id, response.user_id, response.name);
+    let user_id = Uuid::parse_str(&user.sub).map_err(|_| AppError::InvalidJwtToken)?;
+    let response = service
+        .create_product(payload.into_inner(), &user_id)
+        .await?;
 
     Ok(HttpResponse::Created().json(ApiSuccessResponse {
         success: true,
@@ -35,12 +33,10 @@ pub async fn register(
 }
 
 /// GET /api/v1/products - List all products (authenticated required)
-pub async fn list(
-    pool: web::Data<DbPool>,
-    _user: AuthUser, // Enforce authentication guard
-) -> Result<HttpResponse, AppError> {
+pub async fn list(pool: web::Data<DbPool>, user: AuthUser) -> Result<HttpResponse, AppError> {
+    let user_id = Uuid::parse_str(&user.sub).map_err(|_| AppError::InvalidJwtToken)?;
     let service = ProductService::new(pool.get_ref().clone());
-    let response = service.list_products().await?;
+    let response = service.list_products(&user_id).await?;
 
     Ok(HttpResponse::Ok().json(ApiSuccessResponse {
         success: true,
@@ -52,11 +48,13 @@ pub async fn list(
 /// GET /api/v1/products/{id} - Get single product (authenticated required)
 pub async fn get(
     pool: web::Data<DbPool>,
-    _user: AuthUser, // Enforce authentication guard
+    user: AuthUser,
     id: web::Path<String>,
 ) -> Result<HttpResponse, AppError> {
+    let user_id = Uuid::parse_str(&user.sub).map_err(|_| AppError::InvalidJwtToken)?;
+    let product_id = Uuid::parse_str(&id.into_inner())?;
     let service = ProductService::new(pool.get_ref().clone());
-    let response = service.get_product(&id.into_inner()).await?;
+    let response = service.get_product(&product_id, &user_id).await?;
 
     Ok(HttpResponse::Ok().json(ApiSuccessResponse {
         success: true,
@@ -72,10 +70,16 @@ pub async fn update(
     id: web::Path<String>,
     payload: web::Json<CreateProductRequest>,
 ) -> Result<HttpResponse, AppError> {
+    payload
+        .validate()
+        .map_err(|e| AppError::ValidationError(e.to_string()))?;
+
     let service = ProductService::new(pool.get_ref().clone());
-    let user_id = Uuid::parse_str(&user.sub)
-        .map_err(|_| AppError::InvalidJwtToken)?;
-    let response = service.update_product(&id.into_inner(), payload.into_inner(), &user_id).await?;
+    let user_id = Uuid::parse_str(&user.sub).map_err(|_| AppError::InvalidJwtToken)?;
+    let product_id = Uuid::parse_str(&id.into_inner())?;
+    let response = service
+        .update_product(&product_id, payload.into_inner(), &user_id)
+        .await?;
 
     Ok(HttpResponse::Ok().json(ApiSuccessResponse {
         success: true,
@@ -91,9 +95,9 @@ pub async fn delete(
     id: web::Path<String>,
 ) -> Result<HttpResponse, AppError> {
     let service = ProductService::new(pool.get_ref().clone());
-    let user_id = Uuid::parse_str(&user.sub)
-        .map_err(|_| AppError::InvalidJwtToken)?;
-    service.delete_product(&id.into_inner(), &user_id).await?;
+    let user_id = Uuid::parse_str(&user.sub).map_err(|_| AppError::InvalidJwtToken)?;
+    let product_id = Uuid::parse_str(&id.into_inner())?;
+    service.delete_product(&product_id, &user_id).await?;
 
     Ok(HttpResponse::NoContent().finish())
 }

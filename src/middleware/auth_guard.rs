@@ -5,7 +5,7 @@ use actix_web::{dev::Payload, FromRequest, HttpRequest};
 use jsonwebtoken::{decode, DecodingKey, Validation};
 
 use crate::common::error::AppError;
-use crate::common::jwt::{Claims, JWT_SECRET};
+use crate::common::jwt::{jwt_secret, Claims};
 
 #[derive(Debug)]
 pub struct AuthUser {
@@ -27,8 +27,13 @@ impl AuthUser {
             )
         })?;
 
-        let data = decode::<Claims>(token, &DecodingKey::from_secret(JWT_SECRET), &Validation::default())
-            .map_err(|_| AppError::InvalidJwtToken)?;
+        let secret = jwt_secret().map_err(|_| AppError::InternalError)?;
+        let data = decode::<Claims>(
+            token,
+            &DecodingKey::from_secret(&secret),
+            &Validation::default(),
+        )
+        .map_err(|_| AppError::InvalidJwtToken)?;
 
         Ok(AuthUser {
             sub: data.claims.sub,

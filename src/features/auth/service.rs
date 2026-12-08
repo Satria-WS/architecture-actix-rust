@@ -6,7 +6,7 @@ use jsonwebtoken::{encode, EncodingKey, Header};
 use uuid::Uuid;
 
 use crate::common::error::AppError;
-use crate::common::jwt::{Claims, JWT_SECRET, TOKEN_TTL_SECS};
+use crate::common::jwt::{jwt_secret, Claims, TOKEN_TTL_SECS};
 use crate::config::db::DbPool;
 use crate::features::auth::repository::{self, NewUser};
 use crate::middleware::auth_guard::AuthUser;
@@ -37,11 +37,12 @@ pub fn generate_token(user_id: &Uuid) -> Result<String, AppError> {
         iat: now as usize,
         exp: (now + TOKEN_TTL_SECS) as usize,
     };
+    let secret = jwt_secret().map_err(|_| AppError::InternalError)?;
 
     encode(
         &Header::default(),
         &claims,
-        &EncodingKey::from_secret(JWT_SECRET),
+        &EncodingKey::from_secret(&secret),
     )
     .map_err(|_| AppError::InternalError)
 }
@@ -135,6 +136,10 @@ mod tests {
 
     #[test]
     fn jwt_token_starts_with_eyj() {
+        std::env::set_var(
+            "JWT_SECRET",
+            "unit-test-secret-that-is-at-least-32-characters",
+        );
         let id = Uuid::parse_str("550e8400-e29b-41d4-a716-446655440000").expect("valid uuid");
         let token = generate_token(&id).expect("token");
         assert!(token.starts_with("eyJ"));

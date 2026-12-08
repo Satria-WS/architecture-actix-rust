@@ -33,5 +33,5 @@ async fn main() -> std::io::Result<()> {
 }
 
 fn io_err(error: impl ToString) -> std::io::Error {
-    std::io::Error::new(std::io::ErrorKind::Other, error.to_string())
+    std::io::Error::other(error.to_string())
 }

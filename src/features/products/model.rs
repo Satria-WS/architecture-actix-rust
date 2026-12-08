@@ -1,11 +1,12 @@
-use sqlx::FromRow;
 use chrono::{DateTime, Utc};
+use sqlx::FromRow;
+use uuid::Uuid;
 
 /// SQL model for Products table (matches migrations/sqlite schema)
 #[derive(Debug, FromRow)]
 pub struct Product {
-    pub id: String,
-    pub user_id: String,
+    pub id: Uuid,
+    pub user_id: Uuid,
     pub name: String,
     pub description: Option<String>,
     pub price: f64,
@@ -16,4 +17,3 @@ pub struct Product {
 
 /// Type alias for SQLx query results
 pub type SqlResult<T> = Result<T, sqlx::Error>;
-

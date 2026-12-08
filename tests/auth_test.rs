@@ -33,6 +33,7 @@ struct HealthData {
 
 macro_rules! test_app {
     ($name:ident) => {
+        dotenvy::dotenv().ok();
         let pool = db::init_db("sqlite::memory:")
             .await
             .expect("in-memory pool");

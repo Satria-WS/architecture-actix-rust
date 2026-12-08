@@ -19,10 +19,7 @@ fn default_limit() -> usize {
 
 impl Default for Pagination {
     fn default() -> Self {
-        Self {
-            page: 1,
-            limit: 10,
-        }
+        Self { page: 1, limit: 10 }
     }
 }
 

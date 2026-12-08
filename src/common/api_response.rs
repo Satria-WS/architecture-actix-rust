@@ -46,7 +46,10 @@ pub fn create_error_response(message: &str) -> ApiErrorResponse {
 }
 
 #[allow(dead_code)]
-pub fn create_success_response<T>(message: impl Into<String>, data: Option<T>) -> ApiSuccessResponse<T> {
+pub fn create_success_response<T>(
+    message: impl Into<String>,
+    data: Option<T>,
+) -> ApiSuccessResponse<T> {
     ApiSuccessResponse {
         success: true,
         message: message.into(),
