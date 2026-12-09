@@ -261,7 +261,6 @@ dependencies = [
  "serde_json",
  "sha2 0.11.3",
  "sqlx",
- "sqlx-macros",
  "thiserror",
  "tokio",
  "tracing",

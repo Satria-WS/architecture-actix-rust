@@ -57,6 +57,7 @@ async fn product_repository_create_get_update_delete_lifecycle() {
         Some("Updated Widget"),
         Some(149.99),
         Some("Updated"),
+        None,
     )
     .await
     .expect("update product")
@@ -117,6 +118,7 @@ async fn product_repository_rejects_cross_owner_operations() {
         Some("Stolen"),
         Some(1.0),
         Some("Not allowed"),
+        None,
     )
     .await
     .expect("cross-owner update");
